@@ -2656,9 +2656,11 @@ def handle_download_btn(message):
         "• `faphouse.com` / `faphouse2.com` waale links\n\n"
         "👇 **Bas link paste karo aur dekhte jao!**"
     )
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
-    
+    markup = None
+    if not is_premium(message.from_user.id):
+        markup = types.InlineKeyboardMarkup()
+        markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
+
     bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
 
 @bot.message_handler(func=lambda msg: msg.text == "📊 Status")
@@ -2679,7 +2681,7 @@ def handle_status_btn(message):
 
     text = (
         "📊 **Live Status Dashboard**\n\n"
-        f"🤖 **Bot:** {MAIN_BOT_NAME}\n\n"
+        f"🤖 **Bot:** {MAIN_BOT_NAME.replace('_', chr(92) + '_')}\n\n"
         "👤 **Aapka Profile:**\n"
         f"🏷 **Plan:** {plan_line}\n"
         f"📥 **Aaj ke downloads:** {usage_line}\n"
@@ -2829,10 +2831,14 @@ def _delivery_status(user_id, msg_id, state):
         print(f"[deliver] status notify fail: {e}")
 
 
-def _finalize_delivery(chat_id, sent, markup, tries=5):
+def _finalize_delivery(chat_id, sent, markup, src=None, tries=5):
     """Target bot ka caption hatao aur apna lagao. Badi video pe Telegram edit
-    reject kar deta hai (video abhi process ho rahi hoti hai), isliye retry."""
-    caption = build_video_caption(sent)
+    reject kar deta hai (video abhi process ho rahi hoti hai), isliye retry.
+
+    NOTE: bot.copy_message sirf message_id deta hai (video/caption fields nahi),
+    isliye title/size/duration source message (src) se nikalte hain.
+    """
+    caption = build_video_caption(src if src is not None else sent)
     delays = [0, 4, 8, 12, 18]
 
     for attempt in range(tries):
@@ -2888,7 +2894,7 @@ def handle_delivery(message):
         # polling block na ho aur badi video "being processed" hone par bhi lag jaaye
         threading.Thread(
             target=_finalize_delivery,
-            args=(target_user_id, sent, markup),
+            args=(target_user_id, sent, markup, message.reply_to_message),
             daemon=True,
         ).start()
 

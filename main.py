@@ -454,6 +454,13 @@ async def _send_start_to_target():
     except Exception as e:
         print(f"[telethon] /start send fail: {e}")
 
+_STATUS_RE = re.compile(
+    r"(progress|\beta\b|uploading|downloading|done:|total:|true size|elapsed|%"
+    r"|codec|optimiz|checking video|high-speed|fetching|video formats"
+    r"|analyzing|extracting|preparing|converting|please wait)",
+    re.IGNORECASE,
+)
+
 # Target bot ke error messages — inme se koi bhi mile to download fail maan lo
 TARGET_FAIL_PATTERNS = [
     "ek link fir se bhejo",
@@ -576,15 +583,11 @@ async def _fetch_from_target(url, user_chat_id, call_msg_id, refund_kind=""):
                 "all bots", "increased by", "join @", "subscribe", "t.me/",
                 "our channel", "invite", "refer",
             ))
-            if (msg.text and not _promo_like
+            if (msg.text
+                    and not msg.video and not msg.document      # media ka caption status nahi hota
+                    and not _promo_like
                     and not (getattr(msg, "forward", None) or getattr(msg, "fwd_from", None))
-                    and any(k in _low_txt for k in (
-                        "progress", "eta", "uploading", "downloading",
-                        "done:", "total:", "true size", "elapsed", "%",
-                        "codec", "optimiz", "checking video", "high-speed",
-                        "fetching", "video formats", "analyzing", "extracting",
-                        "preparing", "converting", "please wait"
-                    ))):
+                    and _STATUS_RE.search(msg.text)):
                 progress_text = _brand_fix(_format_status(msg.text))
                 if progress_text != last_progress_text:
                     plan_markup = types.InlineKeyboardMarkup()

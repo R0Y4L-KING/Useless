@@ -74,7 +74,7 @@ FORCE_JOIN_TITLE = os.environ.get('FORCE_JOIN_TITLE', 'MOD APPS KING')
 # Welcome / join screen ki photo
 WELCOME_IMG_URL = os.environ.get(
     'WELCOME_IMG_URL',
-    'https://raw.githubusercontent.com/R0Y4L-KING/Useless/main/welcome.jpg',
+    'https://i.ibb.co/QvV2cKGq/IMG-20261229-011706-012.jpg',
 )
 
 # Auto-delete ke baad bhejne wali 'deleted' image
@@ -2595,19 +2595,36 @@ def _welcome_caption(name=""):
 
 
 def send_welcome(chat_id, name=""):
-    """Banner photo + caption + keyboard."""
+    """Welcome text + hidden image link -> Telegram khud link-preview card banata
+    hai (jaise King Bypass Bot me). Card pe click karne se image khulti hai."""
     caption = _welcome_caption(name or "boss")
+
+    # Zero-width anchor: text me link dikhta nahi, par preview card banta hai
+    text = caption + f'\n\n<a href="{WELCOME_IMG_URL}">&#8203;</a>'
+
     try:
-        if WELCOME_IMG_URL:
-            bot.send_photo(
-                chat_id, WELCOME_IMG_URL,
-                caption=caption,
-                reply_markup=get_main_keyboard(chat_id),
-                parse_mode="HTML",
-            )
-            return
+        bot.send_message(
+            chat_id,
+            text,
+            reply_markup=get_main_keyboard(chat_id),
+            parse_mode="HTML",
+        )
+        return
+    except Exception as e:
+        print(f"[welcome] preview msg fail: {e}")
+
+    # fallback: normal photo
+    try:
+        bot.send_photo(
+            chat_id, WELCOME_IMG_URL,
+            caption=caption,
+            reply_markup=get_main_keyboard(chat_id),
+            parse_mode="HTML",
+        )
+        return
     except Exception as e:
         print(f"[welcome] photo fail: {e}")
+
     bot.send_message(chat_id, caption, reply_markup=get_main_keyboard(chat_id), parse_mode="HTML")
 
 

@@ -10,7 +10,6 @@ except Exception:
 import threading
 import asyncio
 import hashlib
-import html as html_lib
 import hmac
 import io
 import json
@@ -375,29 +374,28 @@ def build_video_caption(sent):
 
     title = _extract_title(sent)
 
-    info_lines = []
+    lines = []
     if title:
-        info_lines.append(f"📁 Name: {title}")
+        lines.append(f"📁 Name: {title}")
     size_txt = _human_size(size)
     if size_txt:
-        info_lines.append(f"⚖️ Size: {size_txt}")
+        lines.append(f"⚖️ Size: {size_txt}")
     dur_txt = _human_duration(dur)
     if dur_txt:
-        info_lines.append(f"⏳ Duration: {dur_txt}")
+        lines.append(f"⏳ Duration: {dur_txt}")
 
-    parts = []
-    if info_lines:
-        block = "\n".join(info_lines)
-        parts.append(f"<pre>{html_lib.escape(block)}</pre>")
+    if lines:
+        lines.append("")
 
     if AUTO_DELETE_SECONDS > 0:
-        parts.append(
+        lines.append(
             "⚠️ Note: This video will be auto-deleted from this chat in "
             f"{_human_duration(AUTO_DELETE_SECONDS)}"
         )
+        lines.append("")
 
-    parts.append(f"Thanks for using {MAIN_BOT_NAME} ❤️")
-    return "\n\n".join(parts)
+    lines.append(f"Thanks for using {MAIN_BOT_NAME} ❤️")
+    return "\n".join(lines)
 
 
 def schedule_auto_delete(chat_id, message_id, delay):
@@ -2851,7 +2849,6 @@ def _finalize_delivery(chat_id, sent, markup, src=None, tries=5):
                 chat_id=chat_id,
                 message_id=sent.message_id,
                 reply_markup=markup,
-                parse_mode="HTML",
             )
             print(f"[deliver] caption set (try {attempt + 1})")
             _delivery_status(chat_id, sent.message_id, "caption")

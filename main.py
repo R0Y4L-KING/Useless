@@ -621,8 +621,10 @@ async def _fetch_from_target(url, user_chat_id, call_msg_id, refund_kind=""):
                     and _STATUS_RE.search(msg.text)):
                 progress_text = _brand_fix(_format_status(msg.text))
                 if progress_text != last_progress_text:
-                    plan_markup = types.InlineKeyboardMarkup()
-                    plan_markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
+                    plan_markup = None
+                    if not is_premium(user_chat_id):
+                        plan_markup = types.InlineKeyboardMarkup()
+                        plan_markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
                     _edit(
                         user_chat_id,
                         call_msg_id,
@@ -1535,7 +1537,7 @@ def handle_verify_payload(message, token):
         f"🎁 Agle **{ADS_REWARD_MINUTES} minute tak UNLIMITED downloads**.\n"
         f"⏳ Valid till: {_ist(until, '%I:%M %p')}\n\n"
         "Ab jitni videos chahiye bhejo! 🚀",
-        reply_markup=get_main_keyboard(),
+        reply_markup=get_main_keyboard(user_id),
         parse_mode="Markdown",
     )
 
@@ -1802,12 +1804,24 @@ def send_plans(chat_id):
 def premium_command(message):
     if not force_join_gate(message.chat.id, message.from_user.id):
         return
+    if is_premium(message.from_user.id):
+        bot.send_message(
+            message.chat.id,
+            f"💎 Aap already Premium ho!\n\n{_plan_line(premium_until(message.from_user.id))}",
+        )
+        return
     send_plans(message.chat.id)
 
 
 @bot.message_handler(func=lambda msg: msg.text == "💎 Premium")
 def premium_button(message):
     if not force_join_gate(message.chat.id, message.from_user.id):
+        return
+    if is_premium(message.from_user.id):
+        bot.send_message(
+            message.chat.id,
+            f"💎 Aap already Premium ho!\n\n{_plan_line(premium_until(message.from_user.id))}",
+        )
         return
     send_plans(message.chat.id)
 
@@ -1860,7 +1874,7 @@ def cb_back_home(call):
         "🏠 **Home**\n\n"
         "📥 Apna Faphouse link bhejo, baaki mera kaam!\n"
         "💎 Premium ke liye /premium bhejo.",
-        reply_markup=get_main_keyboard(),
+        reply_markup=get_main_keyboard(call.from_user.id),
         parse_mode="Markdown",
     )
 
@@ -2179,6 +2193,7 @@ def cb_verify(call):
                 f"💎 Premium: {_expiry_text(until, order.get('days', 0))}\n\n"
                 "Ab unlimited downloads — enjoy! 🚀",
                 parse_mode="Markdown",
+                reply_markup=get_main_keyboard(user_id),
             )
         except Exception as e:
             print(f"[premium] user notify fail: {e}")
@@ -2339,13 +2354,15 @@ def cb_checkjoin(call):
         )
 
 
-def get_main_keyboard():
+def get_main_keyboard(user_id=None):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
+    buttons = [
         types.KeyboardButton("📥 Download"),
         types.KeyboardButton("📊 Status"),
-        types.KeyboardButton("💎 Premium")
-    )
+    ]
+    if user_id is None or not is_premium(user_id):
+        buttons.append(types.KeyboardButton("💎 Premium"))
+    markup.add(*buttons)
     return markup
 
 def register_user(message):
@@ -2587,13 +2604,13 @@ def send_welcome(chat_id, name=""):
             bot.send_photo(
                 chat_id, WELCOME_IMG_URL,
                 caption=caption,
-                reply_markup=get_main_keyboard(),
+                reply_markup=get_main_keyboard(chat_id),
                 parse_mode="HTML",
             )
             return
     except Exception as e:
         print(f"[welcome] photo fail: {e}")
-    bot.send_message(chat_id, caption, reply_markup=get_main_keyboard(), parse_mode="HTML")
+    bot.send_message(chat_id, caption, reply_markup=get_main_keyboard(chat_id), parse_mode="HTML")
 
 
 @bot.message_handler(commands=['start'])
@@ -2670,9 +2687,11 @@ def handle_status_btn(message):
         f"✅ **Total Downloads:** {int(user.get('total_downloads', 0))}\n\n"
         "💡 _Download atak gaya? /cancel bhejo — sab reset!_"
     )
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
-    
+    markup = None
+    if not until:
+        markup = types.InlineKeyboardMarkup()
+        markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
+
     bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
 
 def send_verify_gate(chat_id, reason="verify"):
@@ -2853,9 +2872,11 @@ def handle_delivery(message):
             
         video_msg_id = message.reply_to_message.message_id
         
-        markup = types.InlineKeyboardMarkup()
-        markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
-        
+        markup = None
+        if not is_premium(target_user_id):
+            markup = types.InlineKeyboardMarkup()
+            markup.add(types.InlineKeyboardButton("💎 Buy Premium", callback_data="premium_menu"))
+
         sent = bot.copy_message(
             chat_id=target_user_id,
             from_chat_id=message.chat.id,

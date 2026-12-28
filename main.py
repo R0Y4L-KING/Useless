@@ -512,7 +512,12 @@ async def _fetch_from_target(url, user_chat_id, call_msg_id, refund_kind=""):
     _edit(user_chat_id, call_msg_id, _waiting_text(0))
     start_spinner(user_chat_id, call_msg_id)
 
-    target_entity = await client.get_entity(TARGET_BOT)
+    try:
+        target_entity = await client.get_entity(TARGET_BOT)
+    except Exception as e:
+        print(f"[telethon] target entity resolve fail ({e}) — username se bhejenge")
+        target_entity = TARGET_BOT
+
     main_bot_entity = await _main_bot_entity()
 
     await _safe_send(target_entity, "/start")
@@ -736,6 +741,7 @@ async def _fetch_from_target(url, user_chat_id, call_msg_id, refund_kind=""):
 # Isliye ab har download queue me jaati hai aur worker ek-ek karke chalata hai.
 job_queue = None
 USERBOT_ID = 0
+worker_task = None
 worker_busy = False        # worker abhi ek job chala raha hai?
 active_users = set()       # jinke download chal rahe/queue me hain
 MAX_QUEUE = int(os.environ.get('MAX_QUEUE', '15'))
@@ -832,7 +838,7 @@ async def _download_worker():
 
 
 def start_telethon_thread():
-    global job_queue
+    global job_queue, worker_task
     asyncio.set_event_loop(loop)
 
     while True:
@@ -863,11 +869,52 @@ def start_telethon_thread():
         USERBOT_ID = 0
 
     job_queue = asyncio.Queue()
-    loop.create_task(_download_worker())
+    worker_task = loop.create_task(_download_worker())
     print("Userbot Session Active...")
     loop.run_forever()
 
+def _restart_userbot():
+    """Telethon loop/thread mar gaya ho to naya loop + client bana ke chalu karo."""
+    global loop, client, job_queue, worker_task
+    print("[watchdog] userbot restart kar rahe hain...")
+    try:
+        loop = asyncio.new_event_loop()
+        client = TelegramClient(StringSession(SESSION_STR), API_ID, API_HASH, loop=loop)
+        job_queue = None
+        worker_task = None
+    except Exception as e:
+        print(f"[watchdog] restart setup fail: {e}")
+        return
+    threading.Thread(target=start_telethon_thread, daemon=True).start()
+
+
+async def _restart_worker():
+    global worker_task
+    worker_task = asyncio.ensure_future(_download_worker())
+
+
+def _userbot_watchdog():
+    """Har 45s check: loop chal raha hai, userbot connected hai, worker zinda hai."""
+    while True:
+        time.sleep(45)
+        try:
+            if not loop.is_running():
+                _restart_userbot()
+                continue
+            if job_queue is None:
+                continue
+            if not client.is_connected():
+                print("[watchdog] userbot disconnect ho gaya — reconnect")
+                asyncio.run_coroutine_threadsafe(client.connect(), loop)
+            if worker_task is not None and worker_task.done():
+                print("[watchdog] download worker band ho gaya — dobara chalu")
+                asyncio.run_coroutine_threadsafe(_restart_worker(), loop)
+        except Exception as e:
+            print(f"[watchdog] {e}")
+
+
 threading.Thread(target=start_telethon_thread, daemon=True).start()
+threading.Thread(target=_userbot_watchdog, daemon=True).start()
 # ====================================================
 
 
@@ -2672,6 +2719,18 @@ def begin_download(chat_id, url=None):
             status_id,
             "⚠️ Downloader abhi start ho raha hai (userbot connect nahi hua).\n\n"
             "1 minute baad link dobara bhejo.",
+        )
+        return
+
+    if not loop.is_running():
+        print("[download] telethon loop band hai — restart kar rahe hain")
+        _restart_userbot()
+        stop_spinner(chat_id, status_id)
+        refund_download(chat_id, info)
+        _edit(
+            chat_id,
+            status_id,
+            "⚠️ Downloader restart ho raha hai.\n\n30 second baad link dobara bhejo.",
         )
         return
 

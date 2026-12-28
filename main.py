@@ -10,6 +10,7 @@ except Exception:
 import threading
 import asyncio
 import hashlib
+import html as html_lib
 import hmac
 import io
 import json
@@ -344,7 +345,26 @@ def _human_duration(seconds):
     return f"{s}s"
 
 
+def _extract_title(sent):
+    """Target bot ke caption se video ka naam nikalo."""
+    cap = getattr(sent, "caption", None) or ""
+    if not cap:
+        return ""
+
+    for line in cap.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if "name:" in low:
+            return line.split(":", 1)[1].strip()
+        if line.startswith("📁"):
+            return line.replace("📁", "").strip().lstrip(":").strip()
+    return ""
+
+
 def build_video_caption(sent):
+    """Caption: Name + Size + Duration ek copy-able block me, phir note + brand."""
     size = dur = None
     if getattr(sent, "video", None):
         size = getattr(sent.video, "file_size", None)
@@ -353,25 +373,31 @@ def build_video_caption(sent):
         size = getattr(sent.document, "file_size", None)
         dur = getattr(sent.document, "duration", None)
 
-    lines = []
+    title = _extract_title(sent)
+
+    info_lines = []
+    if title:
+        info_lines.append(f"📁 Name: {title}")
     size_txt = _human_size(size)
     if size_txt:
-        lines.append(f"⚖️ Size: {size_txt}")
+        info_lines.append(f"⚖️ Size: {size_txt}")
     dur_txt = _human_duration(dur)
     if dur_txt:
-        lines.append(f"⏳ Duration: {dur_txt}")
-    if lines:
-        lines.append("")
+        info_lines.append(f"⏳ Duration: {dur_txt}")
+
+    parts = []
+    if info_lines:
+        block = "\n".join(info_lines)
+        parts.append(f"<pre>{html_lib.escape(block)}</pre>")
 
     if AUTO_DELETE_SECONDS > 0:
-        lines.append(
-            f"⚠️ Note: This video will be auto-deleted from this chat in "
+        parts.append(
+            "⚠️ Note: This video will be auto-deleted from this chat in "
             f"{_human_duration(AUTO_DELETE_SECONDS)}"
         )
-        lines.append("")
 
-    lines.append(f"Thanks for using {MAIN_BOT_NAME} ❤️")
-    return "\n".join(lines)
+    parts.append(f"Thanks for using {MAIN_BOT_NAME} ❤️")
+    return "\n\n".join(parts)
 
 
 def schedule_auto_delete(chat_id, message_id, delay):
@@ -2800,6 +2826,7 @@ def _finalize_delivery(chat_id, sent, markup, tries=5):
                 chat_id=chat_id,
                 message_id=sent.message_id,
                 reply_markup=markup,
+                parse_mode="HTML",
             )
             print(f"[deliver] caption set (try {attempt + 1})")
             _delivery_status(chat_id, sent.message_id, "caption")

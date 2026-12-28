@@ -2602,6 +2602,21 @@ def send_welcome(chat_id, name=""):
     # Zero-width anchor: text me link dikhta nahi, par preview card banta hai
     text = caption + f'\n\n<a href="{WELCOME_IMG_URL}">&#8203;</a>'
 
+    # Preview card ko text ke UPAR dikhane ke liye link_preview_options
+    try:
+        bot.send_message(
+            chat_id,
+            text,
+            reply_markup=get_main_keyboard(chat_id),
+            parse_mode="HTML",
+            link_preview_options=types.LinkPreviewOptions(
+                show_above_text=True, prefer_large_media=True
+            ),
+        )
+        return
+    except Exception as e:
+        print(f"[welcome] preview msg fail (above_text): {e}")
+
     try:
         bot.send_message(
             chat_id,

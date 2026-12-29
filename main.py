@@ -1954,7 +1954,7 @@ def start_payment(chat_id, user_id, key):
         f"💰 Amount: ₹{plan['price']}\n"
         f"📅 Validity: {_validity_text(plan['days'])}\n"
         f"🧾 Order ID: {order_id}\n"
-        f"🏦 UPI ID: `{UPI_ID}`  (tap karke copy karo)\n\n"
+        f"🏦 UPI ID: `{UPI_ID}`\n\n"
         "**Payment Instructions:**\n"
         "1️⃣ Upar wale QR ko kisi bhi UPI app se scan karo\n"
         f"2️⃣ Exactly ₹{plan['price']} pay karo\n"

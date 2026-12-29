@@ -1954,7 +1954,7 @@ def start_payment(chat_id, user_id, key):
         f"💰 Amount: ₹{plan['price']}\n"
         f"📅 Validity: {_validity_text(plan['days'])}\n"
         f"🧾 Order ID: {order_id}\n"
-        f"🏦 UPI ID: {UPI_ID}\n\n"
+        f"🏦 UPI ID: `{UPI_ID}`  (tap karke copy karo)\n\n"
         "**Payment Instructions:**\n"
         "1️⃣ Neeche wala QR kisi bhi UPI app se scan karo\n"
         f"2️⃣ Exactly ₹{plan['price']} pay karo\n"
@@ -1963,8 +1963,6 @@ def start_payment(chat_id, user_id, key):
         "⚠️ Proof verify hone ke baad premium activate ho jaayega."
     )
     markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(types.InlineKeyboardButton(
-        "📲 Scan to Pay", callback_data=f"scanqr:{order_id}"))
     markup.add(types.InlineKeyboardButton(
         "📤 Send Payment Proof", callback_data=f"paid:{order_id}"))
     markup.add(types.InlineKeyboardButton(
@@ -1982,8 +1980,9 @@ def start_payment(chat_id, user_id, key):
         print(f"[premium] QR send fail: {e}")
         bot.send_message(
             chat_id,
-            caption + f"\n\nUPI ID: {UPI_ID}",
+            caption,
             reply_markup=markup,
+            parse_mode="Markdown",
         )
 
 
